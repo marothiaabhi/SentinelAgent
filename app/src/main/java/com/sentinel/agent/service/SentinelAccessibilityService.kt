@@ -74,9 +74,17 @@ class SentinelAccessibilityService : AccessibilityService() {
         startMonitoringLoop(app)
         app?.logAsync(LogLevel.INFO, "Accessibility", "Sentinel Accessibility Service connected")
 
-        // Capture initial screen immediately.
+        // Capture initial screen immediately and retry briefly as windows settle.
         serviceScope.launch {
             captureAndPublishSnapshot("SERVICE_CONNECTED")
+            delay(300L)
+            if (ScreenStateStore.currentSnapshot.value.nodes.isEmpty()) {
+                captureAndPublishSnapshot("SERVICE_CONNECTED_RETRY_1")
+            }
+            delay(700L)
+            if (ScreenStateStore.currentSnapshot.value.nodes.isEmpty()) {
+                captureAndPublishSnapshot("SERVICE_CONNECTED_RETRY_2")
+            }
         }
     }
 
@@ -185,14 +193,36 @@ class SentinelAccessibilityService : AccessibilityService() {
     }
 
     fun findBestRootNode(): AccessibilityNodeInfo? {
-        val active = rootInActiveWindow
-        if (active != null) return active
+        val active = try {
+            rootInActiveWindow?.also { runCatching { it.refresh() } }
+        } catch (_: Throwable) {
+            null
+        }
+        if (active != null && active.childCount > 0) return active
 
-        // Fallback to active interactive application window if rootInActiveWindow is null.
-        return windows
-            ?.firstOrNull { it.isActive && it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
-            ?.root
-            ?: windows?.firstOrNull { it.root != null }?.root
+        // Fallback across all interactive windows sorted by active/focused/application priority.
+        val rankedRoots = try {
+            windows.orEmpty()
+                .sortedWith(
+                    compareByDescending<android.view.accessibility.AccessibilityWindowInfo> { it.isActive }
+                        .thenByDescending { it.isFocused }
+                        .thenByDescending { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+                        .thenByDescending { it.layer }
+                )
+                .mapNotNull { win ->
+                    try {
+                        win.root?.also { runCatching { it.refresh() } }
+                    } catch (_: Throwable) {
+                        null
+                    }
+                }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+
+        return rankedRoots.firstOrNull { it.childCount > 0 }
+            ?: active
+            ?: rankedRoots.firstOrNull()
     }
 
     fun captureAndPublishSnapshot(eventType: String = "MANUAL"): ScreenSnapshot {

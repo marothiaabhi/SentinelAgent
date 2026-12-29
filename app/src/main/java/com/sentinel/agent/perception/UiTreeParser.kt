@@ -65,8 +65,14 @@ object UiTreeParser {
 
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > MAX_DEPTH || collected.size >= MAX_NODES) return
-            if (!node.isVisibleToUser) return
 
+            val visible = try {
+                node.isVisibleToUser
+            } catch (_: Throwable) {
+                true
+            }
+            // Some OEM ROMs (ColorOS/MIUI/OxygenOS) and Compose wrappers report
+            // isVisibleToUser=false on ancestor containers while children are visible.
             node.getBoundsInScreen(rect)
             val bounds = RectBounds(rect.left, rect.top, rect.right, rect.bottom)
 
@@ -89,7 +95,7 @@ object UiTreeParser {
 
             val hasSemanticContent = rawText.isNotEmpty() || rawDesc.isNotEmpty() || rawHint.isNotEmpty()
 
-            if ((isInteractive || hasSemanticContent || viewId.isNotBlank()) && bounds.isValid) {
+            if ((visible || depth == 0) && (isInteractive || hasSemanticContent || viewId.isNotBlank()) && (bounds.isValid || hasSemanticContent)) {
                 val shouldRedact = PrivacyRedactor.shouldRedactField(
                     isPassword = isPassword,
                     viewId = viewId,

@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -40,7 +42,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -215,13 +219,42 @@ fun MonitorScreen(viewModel: MainViewModel) {
             }
         } else if (filtered.isEmpty()) {
             item {
-                SentinelCard {
-                    Text(
-                        text = if (connected) "No UI nodes match the current filter." else "Enable Sentinel Accessibility Service to start live monitoring.",
-                        modifier = Modifier.padding(20.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = SentinelColors.TextSecondary
-                    )
+                SentinelCard(borderColor = if (connected) SentinelColors.BorderSubtle else SentinelColors.Warning.copy(alpha = 0.6f)) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = if (connected) {
+                                "No UI nodes match the current filter. Tap Refresh (↻) or switch to another app."
+                            } else {
+                                "Accessibility Service is OFF. On Android 13+, tap 'App Info' → ⋮ → 'Allow restricted settings', then enable Sentinel Autonomous Agent."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (connected) SentinelColors.TextSecondary else SentinelColors.TextPrimary
+                        )
+                        if (!connected) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { viewModel.systemController.openAppInfoSettings() },
+                                    modifier = Modifier.weight(1f),
+                                    border = BorderStroke(1.dp, SentinelColors.Border)
+                                ) {
+                                    Text("App Info", color = SentinelColors.TextPrimary)
+                                }
+                                Button(
+                                    onClick = { viewModel.systemController.openAccessibilitySettings() },
+                                    modifier = Modifier.weight(1.2f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = SentinelColors.Warning)
+                                ) {
+                                    Text("Accessibility", color = Color(0xFF1F1300), fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         } else {

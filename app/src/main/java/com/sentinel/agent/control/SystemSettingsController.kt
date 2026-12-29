@@ -355,4 +355,16 @@ class SystemSettingsController(private val context: Context) {
             openSettingsIntent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
         }
     }
+
+    fun openAppInfoSettings() {
+        runCatching {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${context.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }.onFailure {
+            openSettingsIntent(Settings.ACTION_APPLICATION_SETTINGS)
+        }
+    }
 }
