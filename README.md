@@ -2,7 +2,7 @@
 
 **Androbi v2.0** combines a **ChatGPT-grade conversational AI interface** (multi-turn threads, Markdown & code blocks, voice STT/TTS, bilingual Hindi/Hinglish/English support) with an **autonomous Android Accessibility agent** that continuously monitors your screen and executes multi-step actions across apps.
 
-## Comparison: ChatGPT vs Androbi v1 vs Androbi v2.0
+## Comparison: ChatGPT vs v1.0.1 vs Androbi v2.0
 
 | Feature | ChatGPT Mobile App | v1.0.1 | **Androbi v2.0** |
 |---|---|---|---|
@@ -32,3 +32,9 @@ gradle testDebugUnitTest assembleRelease --no-daemon
 
 - Automated GitHub Actions workflow builds & publishes `Androbi.apk` to the **`latest`** GitHub Release on every push to `main` or manual **Run Workflow** trigger.
 - Application ID remains `com.sentinel.agent` for seamless in-place upgrades over `v1.0.x`.
+
+## License & Security
+
+- Licensed under the [MIT License](LICENSE).
+- Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+- To report a security issue, see [SECURITY.md](SECURITY.md).
