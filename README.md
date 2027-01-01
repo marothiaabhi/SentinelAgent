@@ -1,6 +1,12 @@
 # Sentinel Agent — Autonomous Native Android AI Agent
 
+[![Build Android APK](https://github.com/marothiaabhi/SentinelAgent/actions/workflows/build-apk.yml/badge.svg)](https://github.com/marothiaabhi/SentinelAgent/actions/workflows/build-apk.yml)
+[![Latest Release](https://img.shields.io/github/v/release/marothiaabhi/SentinelAgent?label=APK%20Release)](https://github.com/marothiaabhi/SentinelAgent/releases/tag/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Sentinel Agent is a production-structured native Android application written in **Kotlin** and **Jetpack Compose (Material 3)** that monitors on-screen UI hierarchies via Android Accessibility Services, chains multi-step natural language commands across apps, and executes system-level gestures, UI actions, and device settings changes.
+
+> **Download APK:** Grab the latest automated build from [Releases (`latest`)](https://github.com/marothiaabhi/SentinelAgent/releases/tag/latest) (Android 8.0+ / API 26+).
 
 ## Key Capabilities
 
@@ -32,7 +38,6 @@ Sentinel Agent is a production-structured native Android application written in 
 Requires Android SDK (API 34) and JDK 17+.
 
 ```bash
-cd SentinelAgent
 gradle testDebugUnitTest
 gradle assembleDebug
 ```
@@ -54,3 +59,13 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - **Battery Optimization Exemption** (recommended for uninterrupted background monitoring)
 
 > Android 10+ restricts silent toggling of Wi-Fi, Bluetooth, and Airplane mode directly from third-party apps; Sentinel opens the appropriate system Settings panel so the user or Accessibility workflow can complete the change safely.
+
+## Contributing & Security
+
+Contributions, bug reports, and feature ideas are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a Pull Request. All changes to `main` are reviewed and approved by the maintainer before merging.
+
+To report a security or privacy issue responsibly, see [SECURITY.md](SECURITY.md).
+
+## License
+
+Released under the [MIT License](LICENSE).

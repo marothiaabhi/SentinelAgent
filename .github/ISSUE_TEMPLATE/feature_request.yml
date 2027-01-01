@@ -1,0 +1,17 @@
+name: Feature Request
+description: Suggest a new capability, command action, or UI improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Description
+      description: Describe the feature you would like and why it would be useful.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Proposed Behavior / Examples
+      description: Share example natural-language commands, UI ideas, or references.
