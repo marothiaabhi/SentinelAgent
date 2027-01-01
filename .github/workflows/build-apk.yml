@@ -45,24 +45,24 @@ jobs:
         run: gradle assembleRelease --no-daemon
 
       - name: Rename APK artifact
-        run: cp app/build/outputs/apk/release/app-release.apk SentinelAgent.apk
+        run: cp app/build/outputs/apk/release/app-release.apk Androbi.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SentinelAgent-APK
-          path: SentinelAgent.apk
+          name: Androbi-APK
+          path: Androbi.apk
 
       - name: Publish Release on main push
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Sentinel Agent (Latest APK)
+          name: Androbi v2.0.0 (Latest APK)
           body: |
-            Automated build of **Sentinel Agent** from commit `${{ github.sha }}`.
-            Download `SentinelAgent.apk`, install on Android 8.0+ (API 26+), and enable the Accessibility Service in Settings.
-          files: SentinelAgent.apk
+            Automated build of **Androbi** (ChatGPT-style AI assistant + autonomous Android agent) from commit `${{ github.sha }}`.
+            Download `Androbi.apk`, install on Android 8.0+ (API 26+), and enable **Androbi AI Agent** in Accessibility Settings.
+          files: Androbi.apk
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

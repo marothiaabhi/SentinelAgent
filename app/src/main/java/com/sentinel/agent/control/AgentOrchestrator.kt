@@ -6,6 +6,7 @@ import com.sentinel.agent.core.AgentRunState
 import com.sentinel.agent.core.AgentRuntimeState
 import com.sentinel.agent.core.AgentSettings
 import com.sentinel.agent.core.AgentStep
+import com.sentinel.agent.core.ChatMessage
 import com.sentinel.agent.core.CommandHistoryRecord
 import com.sentinel.agent.core.ExecutionLogEntry
 import com.sentinel.agent.core.LogLevel
@@ -14,6 +15,7 @@ import com.sentinel.agent.core.RiskLevel
 import com.sentinel.agent.core.StepStatus
 import com.sentinel.agent.data.AgentDatabaseHelper
 import com.sentinel.agent.data.SettingsRepository
+import com.sentinel.agent.nlp.ConversationalRouter
 import com.sentinel.agent.nlp.GeminiCloudPlanner
 import com.sentinel.agent.nlp.LocalCommandParser
 import com.sentinel.agent.perception.ScreenStateStore
@@ -79,6 +81,68 @@ class AgentOrchestrator(
                 statusMessage = "Preview ready: ${steps.size} step(s) via $plannerName"
             )
         }
+    }
+
+    suspend fun askChatOrAct(
+        userMessage: String,
+        conversationHistory: List<ChatMessage>,
+        includeScreenContext: Boolean
+    ): Result<GeminiCloudPlanner.ChatTurnResponse> {
+        val settings = settingsState.value
+        val apiKey = settingsRepo.getGeminiApiKey()
+        if (apiKey.isBlank()) {
+            return Result.failure(IllegalStateException("NO_API_KEY"))
+        }
+        val installed = systemController.listInstalledLauncherApps()
+        val snapshot = if (includeScreenContext) {
+            SentinelAccessibilityService.instance?.captureAndPublishSnapshot("CHAT_CONTEXT")
+                ?: ScreenStateStore.currentSnapshot.value
+        } else {
+            null
+        }
+        return geminiPlanner.chatOrAct(
+            apiKey = apiKey,
+            model = settings.geminiModel,
+            userMessage = userMessage,
+            conversationHistory = conversationHistory,
+            snapshot = snapshot,
+            installedApps = installed
+        )
+    }
+
+    fun executePreplannedSteps(
+        goal: String,
+        plannerName: String,
+        steps: List<AgentStep>
+    ): String {
+        stop("Replacing active run")
+        val runId = "run-${UUID.randomUUID().toString().take(8)}"
+        activeRunId = runId
+        pauseGate.value = false
+        AgentForegroundService.start(context, "Running: ${goal.take(40)}")
+        activeJob = scope.launch {
+            runPlannedSequence(goal, plannerName, steps, settingsState.value, System.currentTimeMillis())
+        }
+        return runId
+    }
+
+    fun executeReactGoal(goal: String): String {
+        stop("Replacing active run")
+        val runId = "run-${UUID.randomUUID().toString().take(8)}"
+        activeRunId = runId
+        pauseGate.value = false
+        AgentForegroundService.start(context, "Agent: ${goal.take(40)}")
+        activeJob = scope.launch {
+            runGeminiReactLoop(goal, settingsState.value, settingsRepo.getGeminiApiKey(), System.currentTimeMillis())
+        }
+        return runId
+    }
+
+    fun parseLocalSteps(rawGoal: String): List<AgentStep> {
+        val normalized = ConversationalRouter.normalizeHinglishCommand(rawGoal)
+        val installed = systemController.listInstalledLauncherApps()
+        val clipboard = systemController.readClipboard()
+        return localParser.parseCommandChain(normalized, installed, clipboard)
     }
 
     fun executeCommand(goal: String, workflowId: String? = null) {
@@ -157,7 +221,8 @@ class AgentOrchestrator(
         }
 
         val clipboard = systemController.readClipboard()
-        val localSteps = localParser.parseCommandChain(goal, installed, clipboard)
+        val normalizedGoal = ConversationalRouter.normalizeHinglishCommand(goal)
+        val localSteps = localParser.parseCommandChain(normalizedGoal, installed, clipboard)
         log(LogLevel.INFO, "Planner", "Local NLP chained ${localSteps.size} step(s)")
         return localSteps to "Local NLP"
     }

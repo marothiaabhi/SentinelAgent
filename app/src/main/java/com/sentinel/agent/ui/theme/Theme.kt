@@ -11,16 +11,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object SentinelColors {
-    val Background = Color(0xFF0A0E14)
-    val Surface = Color(0xFF121821)
-    val SurfaceElevated = Color(0xFF18212F)
-    val SurfaceHigh = Color(0xFF1F2B3D)
-    val Border = Color(0xFF263549)
-    val BorderSubtle = Color(0xFF1C2736)
+    // ChatGPT-inspired sleek dark obsidian palette
+    val Background = Color(0xFF0E0E10)
+    val Surface = Color(0xFF17171A)
+    val SurfaceElevated = Color(0xFF212125)
+    val SurfaceHigh = Color(0xFF2B2B30)
+    val UserBubble = Color(0xFF2A2A2E)
+    val CodeBg = Color(0xFF09090B)
+    val Border = Color(0xFF34343B)
+    val BorderSubtle = Color(0xFF242429)
 
-    val Primary = Color(0xFF38BDF8)
-    val PrimaryMuted = Color(0xFF0C2E42)
-    val Accent = Color(0xFF818CF8)
+    val Primary = Color(0xFF10A37F) // Crisp conversational emerald
+    val PrimaryMuted = Color(0xFF0D2E25)
+    val Accent = Color(0xFF38BDF8)  // Live screen vision accent
 
     val Success = Color(0xFF10B981)
     val SuccessMuted = Color(0xFF093125)
@@ -29,18 +32,18 @@ object SentinelColors {
     val Danger = Color(0xFFEF4444)
     val DangerMuted = Color(0xFF3B1114)
 
-    val TextPrimary = Color(0xFFF1F5F9)
-    val TextSecondary = Color(0xFF94A3B8)
-    val TextMuted = Color(0xFF64748B)
+    val TextPrimary = Color(0xFFECECEE)
+    val TextSecondary = Color(0xFFA1A1AA)
+    val TextMuted = Color(0xFF71717A)
 }
 
 private val SentinelDarkScheme = darkColorScheme(
     primary = SentinelColors.Primary,
-    onPrimary = Color(0xFF061621),
+    onPrimary = Color(0xFF041C16),
     primaryContainer = SentinelColors.PrimaryMuted,
-    onPrimaryContainer = Color(0xFFBAE6FD),
+    onPrimaryContainer = Color(0xFFA7F3D0),
     secondary = SentinelColors.Accent,
-    onSecondary = Color(0xFF0B0E24),
+    onSecondary = Color(0xFF061621),
     background = SentinelColors.Background,
     onBackground = SentinelColors.TextPrimary,
     surface = SentinelColors.Surface,
@@ -54,9 +57,9 @@ private val SentinelDarkScheme = darkColorScheme(
 
 private val SentinelTypography = Typography(
     headlineSmall = TextStyle(
-        fontSize = 22.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.3).sp,
+        fontSize = 24.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.4).sp,
         color = SentinelColors.TextPrimary
     ),
     titleMedium = TextStyle(
@@ -70,23 +73,23 @@ private val SentinelTypography = Typography(
         color = SentinelColors.TextPrimary
     ),
     bodyMedium = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
         color = SentinelColors.TextPrimary
     ),
     bodySmall = TextStyle(
-        fontSize = 12.sp,
-        lineHeight = 17.sp,
+        fontSize = 12.5.sp,
+        lineHeight = 18.sp,
         color = SentinelColors.TextSecondary
     ),
     labelMedium = TextStyle(
         fontSize = 11.sp,
         fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.4.sp,
+        letterSpacing = 0.3.sp,
         color = SentinelColors.TextSecondary
     ),
     labelSmall = TextStyle(
-        fontSize = 10.sp,
+        fontSize = 10.5.sp,
         fontWeight = FontWeight.Medium,
         fontFamily = FontFamily.Monospace,
         color = SentinelColors.TextMuted

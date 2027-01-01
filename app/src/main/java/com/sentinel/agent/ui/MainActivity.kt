@@ -5,43 +5,75 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Radar
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Radar
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.sentinel.agent.ui.screens.CommandCenterScreen
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sentinel.agent.ui.components.PulsingStatusDot
+import com.sentinel.agent.ui.screens.ChatAgentScreen
 import com.sentinel.agent.ui.screens.MonitorScreen
 import com.sentinel.agent.ui.screens.SettingsScreen
 import com.sentinel.agent.ui.screens.WorkflowsHistoryScreen
 import com.sentinel.agent.ui.theme.SentinelColors
 import com.sentinel.agent.ui.theme.SentinelTheme
+import kotlinx.coroutines.launch
 
-private data class NavTab(
-    val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector
-)
+private enum class AppDestination(val title: String) {
+    CHAT("Androbi"),
+    MONITOR("Screen Monitor"),
+    WORKFLOWS("Macros & Audit"),
+    SETTINGS("Settings")
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -52,7 +84,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             SentinelTheme {
-                SentinelAppShell(viewModel)
+                SentinelChatShell(viewModel)
             }
         }
     }
@@ -63,69 +95,266 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SentinelAppShell(viewModel: MainViewModel) {
-    val tabs = listOf(
-        NavTab("Agent", Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome),
-        NavTab("Monitor", Icons.Rounded.Radar, Icons.Outlined.Radar),
-        NavTab("Workflows", Icons.Rounded.History, Icons.Outlined.History),
-        NavTab("Settings", Icons.Rounded.Settings, Icons.Outlined.Settings)
-    )
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+private fun SentinelChatShell(viewModel: MainViewModel) {
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    var destination by rememberSaveable { mutableStateOf(AppDestination.CHAT) }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = SentinelColors.Background,
-        bottomBar = {
-            NavigationBar(
-                containerColor = SentinelColors.Surface,
-                contentColor = SentinelColors.TextPrimary
+    val threads by viewModel.chatThreads.collectAsStateWithLifecycle()
+    val activeThreadId by viewModel.activeThreadId.collectAsStateWithLifecycle()
+    val apiKeyPresent by viewModel.apiKeyPresent.collectAsStateWithLifecycle()
+    val serviceConnected by viewModel.serviceConnected.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerContainerColor = SentinelColors.Surface,
+                drawerContentColor = SentinelColors.TextPrimary,
+                modifier = Modifier
+                    .width(292.dp)
+                    .fillMaxHeight()
             ) {
-                tabs.forEachIndexed { index, tab ->
-                    val selected = selectedTab == index
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { selectedTab = index },
-                        icon = {
-                            Icon(
-                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                contentDescription = tab.label
-                            )
-                        },
-                        label = { Text(tab.label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = SentinelColors.Primary,
-                            selectedTextColor = SentinelColors.Primary,
-                            indicatorColor = SentinelColors.PrimaryMuted,
-                            unselectedIconColor = SentinelColors.TextMuted,
-                            unselectedTextColor = SentinelColors.TextMuted
-                        )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // New Chat CTA button
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                viewModel.startNewChat()
+                                destination = AppDestination.CHAT
+                                scope.launch { drawerState.close() }
+                            },
+                        shape = RoundedCornerShape(12.dp),
+                        color = SentinelColors.SurfaceElevated,
+                        border = BorderStroke(1.dp, SentinelColors.Border)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Default.EditNote, contentDescription = null, tint = SentinelColors.Primary)
+                            Text("New Chat", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "RECENT CHATS",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
+
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (threads.isEmpty()) {
+                            item {
+                                Text(
+                                    text = "Your conversations will appear here",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = SentinelColors.TextMuted,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                )
+                            }
+                        } else {
+                            items(threads, key = { it.id }) { thread ->
+                                val selected = destination == AppDestination.CHAT && activeThreadId == thread.id
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewModel.selectChatThread(thread.id)
+                                            destination = AppDestination.CHAT
+                                            scope.launch { drawerState.close() }
+                                        },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected) SentinelColors.SurfaceHigh else SentinelColors.Surface
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.ChatBubbleOutline,
+                                            contentDescription = null,
+                                            tint = if (selected) SentinelColors.Primary else SentinelColors.TextMuted,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(
+                                            text = thread.title,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (selected) SentinelColors.TextPrimary else SentinelColors.TextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(
+                                            Icons.Default.DeleteOutline,
+                                            contentDescription = "Delete chat",
+                                            tint = SentinelColors.TextMuted,
+                                            modifier = Modifier
+                                                .size(17.dp)
+                                                .clickable { viewModel.deleteChatThread(thread.id) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = SentinelColors.BorderSubtle)
+                    Text(
+                        text = "AGENT TOOLS",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                    DrawerNavItem("Live Screen Monitor", Icons.Default.Radar, destination == AppDestination.MONITOR) {
+                        destination = AppDestination.MONITOR
+                        scope.launch { drawerState.close() }
+                    }
+                    DrawerNavItem("Macros & Audit Log", Icons.Default.History, destination == AppDestination.WORKFLOWS) {
+                        destination = AppDestination.WORKFLOWS
+                        scope.launch { drawerState.close() }
+                    }
+                    DrawerNavItem("Settings & API Key", Icons.Default.Settings, destination == AppDestination.SETTINGS) {
+                        destination = AppDestination.SETTINGS
+                        scope.launch { drawerState.close() }
+                    }
                 }
             }
         }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (selectedTab) {
-                0 -> CommandCenterScreen(
-                    viewModel = viewModel,
-                    onOpenSettingsTab = { selectedTab = 3 },
-                    onOpenMonitorTab = { selectedTab = 1 }
-                )
-                1 -> MonitorScreen(viewModel = viewModel)
-                2 -> WorkflowsHistoryScreen(
-                    viewModel = viewModel,
-                    onRunWorkflow = { command, id ->
-                        viewModel.runCommand(command, id)
-                        selectedTab = 0
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = SentinelColors.Background,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = SentinelColors.Background,
+                        titleContentColor = SentinelColors.TextPrimary
+                    ),
+                    navigationIcon = {
+                        if (destination == AppDestination.CHAT) {
+                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                Icon(Icons.Default.Menu, contentDescription = "Open menu", tint = SentinelColors.TextPrimary)
+                            }
+                        } else {
+                            IconButton(onClick = { destination = AppDestination.CHAT }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "Back to chat", tint = SentinelColors.TextPrimary)
+                            }
+                        }
+                    },
+                    title = {
+                        if (destination == AppDestination.CHAT) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("Androbi", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = SentinelColors.SurfaceElevated,
+                                    border = BorderStroke(1.dp, SentinelColors.BorderSubtle)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        PulsingStatusDot(
+                                            color = if (serviceConnected) SentinelColors.Primary else SentinelColors.Warning,
+                                            active = serviceConnected,
+                                            modifier = Modifier.size(10.dp)
+                                        )
+                                        Text(
+                                            text = if (apiKeyPresent) settings.geminiModel.removePrefix("gemini-") else "local",
+                                            fontSize = 11.sp,
+                                            color = SentinelColors.TextSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(destination.title, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                        }
+                    },
+                    actions = {
+                        if (destination == AppDestination.CHAT) {
+                            IconButton(onClick = { viewModel.startNewChat() }) {
+                                Icon(Icons.Default.EditNote, contentDescription = "New chat", tint = SentinelColors.TextPrimary)
+                            }
+                        }
                     }
                 )
-                3 -> SettingsScreen(viewModel = viewModel)
             }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                when (destination) {
+                    AppDestination.CHAT -> ChatAgentScreen(
+                        viewModel = viewModel,
+                        onOpenSettings = { destination = AppDestination.SETTINGS }
+                    )
+                    AppDestination.MONITOR -> MonitorScreen(viewModel = viewModel)
+                    AppDestination.WORKFLOWS -> WorkflowsHistoryScreen(
+                        viewModel = viewModel,
+                        onRunWorkflow = { command, id ->
+                            destination = AppDestination.CHAT
+                            viewModel.sendChatMessage(command, id)
+                        }
+                    )
+                    AppDestination.SETTINGS -> SettingsScreen(viewModel = viewModel)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerNavItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) SentinelColors.PrimaryMuted else SentinelColors.Surface
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (selected) SentinelColors.Primary else SentinelColors.TextSecondary,
+                modifier = Modifier.size(19.dp)
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (selected) SentinelColors.Primary else SentinelColors.TextPrimary
+            )
         }
     }
 }

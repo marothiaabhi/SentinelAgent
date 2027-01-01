@@ -4,6 +4,10 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.sentinel.agent.core.AgentStep
+import com.sentinel.agent.core.ChatMessage
+import com.sentinel.agent.core.ChatRole
+import com.sentinel.agent.core.ChatThread
 import com.sentinel.agent.core.CommandHistoryRecord
 import com.sentinel.agent.core.ExecutionLogEntry
 import com.sentinel.agent.core.LogLevel
@@ -13,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.util.UUID
 
 /**
@@ -30,6 +36,11 @@ class AgentDatabaseHelper(context: Context) :
 
     private val _workflows = MutableStateFlow<List<SavedWorkflow>>(emptyList())
     val workflows: StateFlow<List<SavedWorkflow>> = _workflows.asStateFlow()
+
+    private val _chatThreads = MutableStateFlow<List<ChatThread>>(emptyList())
+    val chatThreads: StateFlow<List<ChatThread>> = _chatThreads.asStateFlow()
+
+    private val jsonCodec = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -76,11 +87,45 @@ class AgentDatabaseHelper(context: Context) :
             )
             """.trimIndent()
         )
+        createChatTables(db)
         seedDefaultWorkflows(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Additive migrations go here for future schema versions.
+        if (oldVersion < 2) {
+            createChatTables(db)
+        }
+    }
+
+    private fun createChatTables(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS chat_threads (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                created_at_ms INTEGER NOT NULL,
+                updated_at_ms INTEGER NOT NULL,
+                message_count INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS chat_messages (
+                id TEXT PRIMARY KEY,
+                thread_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                timestamp_ms INTEGER NOT NULL,
+                model_tag TEXT NOT NULL DEFAULT '',
+                run_id TEXT NOT NULL DEFAULT '',
+                steps_json TEXT NOT NULL DEFAULT '[]',
+                attached_package TEXT NOT NULL DEFAULT '',
+                is_error INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_chat_msg_thread ON chat_messages(thread_id, timestamp_ms ASC)")
     }
 
     private fun seedDefaultWorkflows(db: SQLiteDatabase) {
@@ -145,6 +190,7 @@ class AgentDatabaseHelper(context: Context) :
         _history.value = queryHistory()
         _logs.value = queryLogs(MAX_IN_MEMORY_LOGS)
         _workflows.value = queryWorkflows()
+        _chatThreads.value = queryChatThreads()
     }
 
     suspend fun insertHistory(record: CommandHistoryRecord) = withContext(Dispatchers.IO) {
@@ -301,9 +347,115 @@ class AgentDatabaseHelper(context: Context) :
         return out
     }
 
+    suspend fun createChatThread(title: String): ChatThread = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val thread = ChatThread(
+            id = "chat-${UUID.randomUUID().toString().take(8)}",
+            title = title.trim().take(52).ifBlank { "New Chat" },
+            createdAtMs = now,
+            updatedAtMs = now,
+            messageCount = 0
+        )
+        val cv = ContentValues().apply {
+            put("id", thread.id)
+            put("title", thread.title)
+            put("created_at_ms", thread.createdAtMs)
+            put("updated_at_ms", thread.updatedAtMs)
+            put("message_count", 0)
+        }
+        writableDatabase.insertWithOnConflict("chat_threads", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        _chatThreads.value = queryChatThreads()
+        thread
+    }
+
+    suspend fun upsertChatMessage(message: ChatMessage) = withContext(Dispatchers.IO) {
+        val stepsJson = runCatching { jsonCodec.encodeToString(message.steps) }.getOrDefault("[]")
+        val cv = ContentValues().apply {
+            put("id", message.id)
+            put("thread_id", message.threadId)
+            put("role", message.role.name)
+            put("content", message.content)
+            put("timestamp_ms", message.timestampMs)
+            put("model_tag", message.modelTag)
+            put("run_id", message.runId)
+            put("steps_json", stepsJson)
+            put("attached_package", message.attachedPackage)
+            put("is_error", if (message.isError) 1 else 0)
+        }
+        writableDatabase.insertWithOnConflict("chat_messages", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        writableDatabase.execSQL(
+            """
+            UPDATE chat_threads
+            SET updated_at_ms = ?,
+                message_count = (SELECT COUNT(*) FROM chat_messages WHERE thread_id = ?)
+            WHERE id = ?
+            """.trimIndent(),
+            arrayOf(message.timestampMs, message.threadId, message.threadId)
+        )
+        _chatThreads.value = queryChatThreads()
+    }
+
+    suspend fun loadChatMessages(threadId: String): List<ChatMessage> = withContext(Dispatchers.IO) {
+        val out = mutableListOf<ChatMessage>()
+        readableDatabase.rawQuery(
+            "SELECT id, thread_id, role, content, timestamp_ms, model_tag, run_id, steps_json, attached_package, is_error " +
+                "FROM chat_messages WHERE thread_id = ? ORDER BY timestamp_ms ASC",
+            arrayOf(threadId)
+        ).use { c ->
+            while (c.moveToNext()) {
+                val role = runCatching { ChatRole.valueOf(c.getString(2)) }.getOrDefault(ChatRole.ASSISTANT)
+                val steps = runCatching { jsonCodec.decodeFromString<List<AgentStep>>(c.getString(7)) }
+                    .getOrDefault(emptyList())
+                out.add(
+                    ChatMessage(
+                        id = c.getString(0),
+                        threadId = c.getString(1),
+                        role = role,
+                        content = c.getString(3),
+                        timestampMs = c.getLong(4),
+                        modelTag = c.getString(5),
+                        runId = c.getString(6),
+                        steps = steps,
+                        attachedPackage = c.getString(8),
+                        isError = c.getInt(9) == 1
+                    )
+                )
+            }
+        }
+        out
+    }
+
+    suspend fun deleteChatThread(threadId: String) = withContext(Dispatchers.IO) {
+        writableDatabase.delete("chat_messages", "thread_id = ?", arrayOf(threadId))
+        writableDatabase.delete("chat_threads", "id = ?", arrayOf(threadId))
+        _chatThreads.value = queryChatThreads()
+    }
+
+    private fun queryChatThreads(): List<ChatThread> {
+        val out = mutableListOf<ChatThread>()
+        readableDatabase.rawQuery(
+            "SELECT id, title, created_at_ms, updated_at_ms, message_count " +
+                "FROM chat_threads ORDER BY updated_at_ms DESC LIMIT 60",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    ChatThread(
+                        id = c.getString(0),
+                        title = c.getString(1),
+                        createdAtMs = c.getLong(2),
+                        updatedAtMs = c.getLong(3),
+                        messageCount = c.getInt(4)
+                    )
+                )
+            }
+        }
+        return out
+    }
+
     companion object {
         private const val DB_NAME = "sentinel_agent.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
         private const val MAX_IN_MEMORY_LOGS = 250
         private const val MAX_DB_LOGS = 2000
     }

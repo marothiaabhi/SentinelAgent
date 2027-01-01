@@ -498,3 +498,34 @@ data class ActionExecutionResult(
     val message: String,
     val shouldReplan: Boolean = false
 )
+
+@Serializable
+enum class ChatRole {
+    USER,
+    ASSISTANT
+}
+
+@Serializable
+data class ChatThread(
+    val id: String,
+    val title: String,
+    val createdAtMs: Long = System.currentTimeMillis(),
+    val updatedAtMs: Long = System.currentTimeMillis(),
+    val messageCount: Int = 0
+)
+
+@Serializable
+data class ChatMessage(
+    val id: String,
+    val threadId: String,
+    val role: ChatRole,
+    val content: String,
+    val timestampMs: Long = System.currentTimeMillis(),
+    val modelTag: String = "",
+    val runId: String = "",
+    val steps: List<AgentStep> = emptyList(),
+    val attachedPackage: String = "",
+    val isStreaming: Boolean = false,
+    val isError: Boolean = false
+)
+

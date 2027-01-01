@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">Sentinel Agent</string>
-    <string name="accessibility_service_label">Sentinel Autonomous Agent</string>
-    <string name="accessibility_service_description">Monitors on-screen UI elements continuously in the background to understand app layouts, chain multi-step natural language commands, and execute user-requested taps, text entry, gestures, and system controls. Password fields and blocked banking/vault apps are automatically redacted.</string>
-    <string name="notification_channel_name">Sentinel Agent Execution</string>
-    <string name="notification_channel_desc">Persistent controls and live progress while Sentinel executes autonomous tasks.</string>
+    <string name="app_name">Androbi</string>
+    <string name="accessibility_service_label">Androbi AI Agent</string>
+    <string name="accessibility_service_description">Monitors on-screen UI elements continuously in the background so Androbi can understand app layouts, answer screen questions, chain multi-step natural language commands, and execute user-requested taps, text entry, gestures, and system controls. Password fields and blocked banking/vault apps are automatically redacted.</string>
+    <string name="notification_channel_name">Androbi Agent Execution</string>
+    <string name="notification_channel_desc">Persistent controls and live progress while Androbi executes autonomous tasks.</string>
 </resources>

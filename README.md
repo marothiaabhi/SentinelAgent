@@ -1,56 +1,34 @@
-# Sentinel Agent — Autonomous Native Android AI Agent
+# Androbi (एंड्रोबी) — ChatGPT-Style Autonomous Android AI Agent
 
-Sentinel Agent is a production-structured native Android application written in **Kotlin** and **Jetpack Compose (Material 3)** that monitors on-screen UI hierarchies via Android Accessibility Services, chains multi-step natural language commands across apps, and executes system-level gestures, UI actions, and device settings changes.
+**Androbi v2.0** combines a **ChatGPT-grade conversational AI interface** (multi-turn threads, Markdown & code blocks, voice STT/TTS, bilingual Hindi/Hinglish/English support) with an **autonomous Android Accessibility agent** that continuously monitors your screen and executes multi-step actions across apps.
 
-## Key Capabilities
+## Comparison: ChatGPT vs Androbi v1 vs Androbi v2.0
 
-### 1. Continuous Background Screen Monitoring (`service/`, `perception/`)
-- **`SentinelAccessibilityService`**: Subscribes to window, content, focus, click, scroll, text, and notification events with configurable debounce throttling.
-- **`UiTreeParser`**: Traverses `AccessibilityNodeInfo` trees with depth (`36`) and node (`320`) caps, semantic pruning, structure hashing, and pre-API 33 recycling.
-- **`PrivacyRedactor`**: Automatically redacts password, OTP, PIN, CVV, and card fields, and completely suppresses UI tree parsing inside user-blocked packages (pre-configured with common password managers & wallets).
-- **`ScreenStateStore`**: Reactive `StateFlow`/`SharedFlow` bus powering the live Screen Monitor inspector, overlay pill, and autonomous execution engine.
+| Feature | ChatGPT Mobile App | v1.0.1 | **Androbi v2.0** |
+|---|---|---|---|
+| **Conversational UI** | Clean chat feed, floating pill composer, slide-out history drawer | Form dashboard + bottom tabs | **ChatGPT-style chat bubbles, floating pill bar, `ModalNavigationDrawer` thread history** |
+| **Multi-turn Memory** | Persistent chat threads | Single-run history | **SQLite `chat_threads` & `chat_messages` (New Chat, resume, delete)** |
+| **Formatting** | Markdown, bold, bullets, code blocks with Copy | Plain text | **Native Compose `MarkdownText` with syntax cards & one-tap Copy** |
+| **Voice Mode** | Mic input & Read Aloud | None | **Native Android `SpeechRecognizer` (EN/HI/Hinglish) + `TextToSpeech` playback** |
+| **Live Screen Vision & Control** | No direct Android Accessibility control | Strong UI tree + gestures | **Continuous `AccessibilityService` monitoring + Screen Eye context toggle + collapsible Action Steps inside chat** |
+| **Hindi & Hinglish** | Native | English-only | **Built-in bilingual router (`settings kholo`, `torch jalao`, `screen pe kya hai?`, etc.) + Gemini cloud replies** |
 
-### 2. Hybrid NLP & Multi-Step Command Chaining (`nlp/`)
-- **`LocalCommandParser` (Offline, Zero API Key)**: Splits compound instructions on `then`, `and then`, `after that`, `;`, `->`, and numbered lists while preserving quoted strings. Supports `{{clipboard}}`, `{{time}}`, and `{{date}}` placeholders, fuzzy app launching against installed launcher apps, UI clicks/long-press/double-tap/text entry, scroll-to-find, global navigation, device settings, and automatic risk tagging.
-- **`GeminiCloudPlanner` (Optional Cloud LLM)**: Uses the **Gemini Interactions API** (`POST https://generativelanguage.googleapis.com/v1/interactions`) with `gemini-helium` (selectable: `gemini-helium`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`), `store = false` for screen privacy, and strict JSON `response_format` schemas for both upfront multi-step planning and closed-loop ReAct execution. API keys are stored inside `EncryptedSharedPreferences` backed by Android Keystore.
-- **`NodeMatcher`**: Multi-strategy semantic element resolver scoring index, `viewId`, exact/prefix/substring text, `contentDescription`, hint text, and fuzzy token overlap.
+## Core Architecture
 
-### 3. System-Level Control & Safety (`control/`, `ui/overlay/`)
-- **`GestureController`**: Smooth `dispatchGesture` synthesis for tap, double-tap, long-press, swipe, and interpolated drag with screen-bounds clamping and timeout protection.
-- **`UiActionExecutor`**: Prefers native `AccessibilityNodeInfo.performAction` (walking up to clickable ancestors) and automatically falls back to coordinate gestures for custom canvas/Flutter/Compose views.
-- **`SystemSettingsController`**: Controls screen brightness, auto-brightness, auto-rotate, media/ring/alarm/notification volume, ringer mode, Do Not Disturb, flashlight/torch, clipboard, app launching, and Android 10+ Settings Panels (`ACTION_WIFI`, `ACTION_INTERNET_CONNECTIVITY`, Bluetooth, Battery Saver, Display, Sound, Airplane, Location, Accessibility).
-- **`AgentForegroundService` & `AgentOverlayController`**: Keeps multi-app workflows alive with persistent notification Pause/Resume & Stop actions plus a `TYPE_ACCESSIBILITY_OVERLAY` floating status pill and optional gesture ripple visual feedback.
+- **Chat & Drawer UI (`ui/`)**: `ChatAgentScreen`, `MarkdownText`, `MainActivity` (`ModalNavigationDrawer` + Tools: `Live Screen Monitor`, `Macros & Audit`, `Settings & API Key`).
+- **Voice (`control/VoiceAssistantController.kt`)**: Zero-SDK-bloat native STT (`en-IN` recognizing English/Hinglish/Hindi) & TTS read-aloud.
+- **Hybrid AI Brain (`nlp/`)**:
+  - `ConversationalRouter`: Classifies `CHAT`, `SCREEN_QA`, and `AUTOMATION`, normalizes Hinglish/Hindi commands, and provides smart offline replies.
+  - `GeminiCloudPlanner`: Calls the Gemini Interactions API (`POST /v1/interactions`, `gemini-helium`, `store = false`) with structured JSON `{ mode, reply_text, steps }`.
+  - `LocalCommandParser` & `NodeMatcher`: Deterministic offline multi-step chaining and semantic UI element matching.
+- **Perception & Privacy (`perception/`, `service/`)**: `SentinelAccessibilityService` (multi-window `refresh()` fallback, retries, debounce), `UiTreeParser` (OEM-safe visibility traversal), `PrivacyRedactor` (auto-redacts passwords/OTPs/cards & blocked banking/vault apps).
+- **System Control (`control/`)**: `GestureController`, `UiActionExecutor`, `SystemSettingsController` (brightness, auto-rotate, volume, ringer, DND, flashlight, Settings Panels, App Info shortcut for Android 13+ Restricted Settings), `AgentForegroundService`, `AgentOverlayController`.
 
-### 4. Jetpack Compose Dashboard UI (`ui/`)
-- **Agent (Command Center)**: Live monitoring pulse card, permission health strip, multi-step command composer, preview plan vs execute, inline high-risk confirmation gate, live execution timeline, and quick workflow cards.
-- **Monitor**: Real-time Accessibility UI tree inspector with text search, Interactive/Editable filters, privacy-redaction indicators, one-tap LLM prompt context copy, and direct node tap testing.
-- **Workflows & Audit**: Segmented view for reusable CRUD **Macros**, persisted SQLite **Runs** history (with re-run/delete), and **Audit Log**.
-- **Settings**: Planner mode & encrypted Gemini API key with live test button, model picker, monitoring/overlay/delay sliders, safety & privacy blocklist manager, and system permissions checklist.
-
-## Build & Test
-
-Requires Android SDK (API 34) and JDK 17+.
+## Build & Download
 
 ```bash
-cd SentinelAgent
-gradle testDebugUnitTest
-gradle assembleDebug
+gradle testDebugUnitTest assembleRelease --no-daemon
 ```
 
-Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`
-
-Install on a connected device or emulator:
-
-```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-## Permissions Note
-
-- **Accessibility Service** (required for screen monitoring, UI clicks, gestures, and global navigation)
-- **Modify System Settings** (optional, required for brightness and auto-rotate writes)
-- **Do Not Disturb Access** (optional, required for silent ringer and DND toggles)
-- **Notifications** (recommended for foreground execution controls)
-- **Battery Optimization Exemption** (recommended for uninterrupted background monitoring)
-
-> Android 10+ restricts silent toggling of Wi-Fi, Bluetooth, and Airplane mode directly from third-party apps; Sentinel opens the appropriate system Settings panel so the user or Accessibility workflow can complete the change safely.
+- Automated GitHub Actions workflow builds & publishes `Androbi.apk` to the **`latest`** GitHub Release on every push to `main` or manual **Run Workflow** trigger.
+- Application ID remains `com.sentinel.agent` for seamless in-place upgrades over `v1.0.x`.

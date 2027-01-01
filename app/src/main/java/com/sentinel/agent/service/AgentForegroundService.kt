@@ -30,7 +30,7 @@ class AgentForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val status = intent?.getStringExtra(EXTRA_STATUS) ?: "Sentinel Agent running"
+        val status = intent?.getStringExtra(EXTRA_STATUS) ?: "Androbi running"
         val notification = buildNotification(this, status)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
@@ -114,7 +114,7 @@ class AgentForegroundService : Service() {
 
             return NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_sentinel_notification)
-                .setContentTitle("Sentinel Agent Active")
+                .setContentTitle("Androbi Active")
                 .setContentText(status)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)

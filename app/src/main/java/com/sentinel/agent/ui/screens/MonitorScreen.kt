@@ -228,7 +228,7 @@ fun MonitorScreen(viewModel: MainViewModel) {
                             text = if (connected) {
                                 "No UI nodes match the current filter. Tap Refresh (↻) or switch to another app."
                             } else {
-                                "Accessibility Service is OFF. On Android 13+, tap 'App Info' → ⋮ → 'Allow restricted settings', then enable Sentinel Autonomous Agent."
+                                "Accessibility Service is OFF. On Android 13+, tap 'App Info' → ⋮ → 'Allow restricted settings', then enable Androbi AI Agent."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (connected) SentinelColors.TextSecondary else SentinelColors.TextPrimary

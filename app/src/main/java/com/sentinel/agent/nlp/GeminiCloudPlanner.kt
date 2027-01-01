@@ -2,6 +2,8 @@ package com.sentinel.agent.nlp
 
 import com.sentinel.agent.core.AgentAction
 import com.sentinel.agent.core.AgentStep
+import com.sentinel.agent.core.ChatMessage
+import com.sentinel.agent.core.ChatRole
 import com.sentinel.agent.core.GlobalNavAction
 import com.sentinel.agent.core.RiskLevel
 import com.sentinel.agent.core.ScreenSnapshot
@@ -37,13 +39,108 @@ class GeminiCloudPlanner(
         val riskLevel: RiskLevel
     )
 
+    data class ChatTurnResponse(
+        val mode: String, // "reply" or "execute_plan" or "react"
+        val replyText: String,
+        val steps: List<AgentStep> = emptyList()
+    )
+
+    /**
+     * Unified ChatGPT-style turn: reads multi-turn chat history plus optional live sanitized
+     * Android screen context, and decides whether to reply conversationally (in Hindi/Hinglish/English)
+     * or execute a multi-step device action plan.
+     */
+    suspend fun chatOrAct(
+        apiKey: String,
+        model: String,
+        userMessage: String,
+        conversationHistory: List<ChatMessage>,
+        snapshot: ScreenSnapshot?,
+        installedApps: List<AppCatalog.InstalledApp>
+    ): Result<ChatTurnResponse> = withContext(Dispatchers.IO) {
+        runCatching {
+            val appSample = installedApps.take(40).joinToString(", ") { "${it.label} (${it.packageName})" }
+            val systemInstruction = """
+                You are Androbi, a helpful, sharp, ChatGPT-class AI assistant AND autonomous Android phone agent.
+                Always reply in the same language/style the user uses (English, Hindi, or Hinglish).
+                Format replies cleanly with Markdown (headings, bullets, bold, code blocks when helpful).
+
+                Decide the response "mode":
+                - "reply": For general questions, chatting, writing, coding, explanations, translations, or summarizing/reading the current screen. Put your full helpful response in "reply_text" and leave "steps" empty.
+                - "execute_plan": When the user wants you to PERFORM actions on their Android phone (open apps, tap UI, type, scroll, change brightness/volume/ringer/DND/flashlight/settings, screenshot, multi-step chains). Provide a concise confirmation in "reply_text" and concrete executable steps in "steps".
+                - "react": For open-ended multi-app goals where you need to observe screens step by step after each action. Put a brief starting message in "reply_text" and leave "steps" empty.
+
+                Allowed action_type values in steps:
+                open_app, tap_node, long_press, double_tap, input_text, swipe, scroll_to_find,
+                global_nav, set_setting, wait, wait_for_screen, copy_clipboard, confirm_user, complete.
+                For global_nav.nav: HOME, BACK, RECENTS, NOTIFICATIONS, QUICK_SETTINGS, POWER_DIALOG, LOCK_SCREEN, TAKE_SCREENSHOT.
+                For set_setting.setting: BRIGHTNESS, BRIGHTNESS_MODE, VOLUME_MEDIA, VOLUME_RING, VOLUME_ALARM,
+                VOLUME_NOTIFICATION, RINGER_MODE, DND, FLASHLIGHT, AUTO_ROTATE, WIFI_PANEL, INTERNET_PANEL,
+                BLUETOOTH_SETTINGS, AIRPLANE_SETTINGS, DISPLAY_SETTINGS, SOUND_SETTINGS, BATTERY_SETTINGS,
+                BATTERY_SAVER_SETTINGS, LOCATION_SETTINGS, ACCESSIBILITY_SETTINGS, APP_SETTINGS, SYSTEM_SETTINGS.
+                For swipe.direction: UP, DOWN, LEFT, RIGHT (DOWN scrolls down the page).
+                Mark destructive, payment, or message-sending steps with risk_level="HIGH".
+            """.trimIndent()
+
+            val prompt = buildString {
+                if (conversationHistory.isNotEmpty()) {
+                    appendLine("CONVERSATION HISTORY:")
+                    conversationHistory.takeLast(12).forEach { msg ->
+                        val speaker = if (msg.role == ChatRole.USER) "User" else "Assistant"
+                        appendLine("$speaker: ${msg.content.take(500)}")
+                    }
+                    appendLine()
+                }
+                if (snapshot != null && (snapshot.packageName.isNotBlank() || snapshot.nodes.isNotEmpty())) {
+                    appendLine("LIVE PHONE SCREEN CONTEXT (optional — use if relevant to user's message):")
+                    appendLine(snapshot.toPromptSummary(70))
+                    appendLine()
+                }
+                if (appSample.isNotBlank()) {
+                    appendLine("INSTALLED APPS: $appSample")
+                    appendLine()
+                }
+                appendLine("CURRENT USER MESSAGE:")
+                appendLine(userMessage)
+            }
+
+            val schema = JSONObject().apply {
+                put("type", "object")
+                put("properties", JSONObject().apply {
+                    put("mode", JSONObject().put("type", "string"))
+                    put("reply_text", JSONObject().put("type", "string"))
+                    put("steps", JSONObject().apply {
+                        put("type", "array")
+                        put("items", stepSchemaObject())
+                    })
+                })
+                put("required", JSONArray().put("mode").put("reply_text"))
+            }
+
+            val payload = JSONObject().apply {
+                put("model", model)
+                put("store", false)
+                put("system_instruction", systemInstruction)
+                put("input", prompt)
+                put("response_format", JSONObject().apply {
+                    put("type", "text")
+                    put("mime_type", "application/json")
+                    put("schema", schema)
+                })
+            }
+
+            val rawJson = executeInteraction(apiKey, payload)
+            parseChatTurnJson(rawJson)
+        }
+    }
+
     suspend fun testConnection(apiKey: String, model: String): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val payload = JSONObject().apply {
                     put("model", model)
                     put("store", false)
-                    put("input", "Reply with exactly: SENTINEL_OK")
+                    put("input", "Reply with exactly: ANDROBI_OK")
                 }
                 val text = executeInteraction(apiKey, payload)
                 text.trim().ifBlank { "Connected (empty reply)" }
@@ -60,7 +157,7 @@ class GeminiCloudPlanner(
         runCatching {
             val appList = installedApps.take(45).joinToString(", ") { "${it.label} (${it.packageName})" }
             val systemInstruction = """
-                You are Sentinel, an autonomous Android UI agent planner.
+                You are Androbi, an autonomous Android UI agent planner.
                 Decompose the user's goal into an ordered sequence of concrete executable steps.
                 Use ONLY these action types:
                 open_app, tap_node, long_press, double_tap, input_text, swipe, scroll_to_find,
@@ -125,7 +222,7 @@ class GeminiCloudPlanner(
         runCatching {
             val appList = installedApps.take(35).joinToString(", ") { "${it.label}=${it.packageName}" }
             val systemInstruction = """
-                You are Sentinel, a closed-loop Android autonomous UI agent.
+                You are Androbi, a closed-loop Android autonomous UI agent.
                 Examine the current screen hierarchy, the user goal, and prior executed steps.
                 Decide the SINGLE best next action to advance the goal, or return "complete" if the goal is satisfied,
                 or "fail" if impossible. Prefer node_index or exact visible text from the current screen snapshot.
@@ -273,6 +370,37 @@ class GeminiCloudPlanner(
                 )
             }
             return out
+        }
+
+        fun parseChatTurnJson(rawJson: String): ChatTurnResponse {
+            val cleaned = stripMarkdownFences(rawJson)
+            val obj = JSONObject(cleaned)
+            val mode = obj.optString("mode", "reply").lowercase().trim()
+            val reply = obj.optString("reply_text", "").trim()
+            val arr = obj.optJSONArray("steps")
+            val steps = mutableListOf<AgentStep>()
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val (action, risk) = parseActionObject(item)
+                    val desc = item.optString("description").ifBlank { action.shortDescription() }
+                    steps.add(
+                        AgentStep(
+                            id = "gem-${UUID.randomUUID().toString().take(8)}",
+                            index = steps.size,
+                            description = desc,
+                            action = action,
+                            riskLevel = maxOf(risk, PrivacyRedactor.assessRisk(desc)),
+                            rawClause = desc
+                        )
+                    )
+                }
+            }
+            return ChatTurnResponse(
+                mode = mode,
+                replyText = reply.ifBlank { if (steps.isNotEmpty()) "Executing ${steps.size} step(s)..." else "Done." },
+                steps = steps
+            )
         }
 
         fun parseDecisionJson(rawJson: String): ReactDecision {
