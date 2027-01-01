@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_sentinel_notification"
+        android:shortcutId="voice_mode"
+        android:shortcutLongLabel="@string/shortcut_voice"
+        android:shortcutShortLabel="@string/shortcut_voice">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.sentinel.agent.ui.MainActivity"
+            android:targetPackage="com.sentinel.agent">
+            <extra android:name="extra_open_dest" android:value="voice" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_sentinel_notification"
+        android:shortcutId="control_deck"
+        android:shortcutLongLabel="@string/shortcut_controls"
+        android:shortcutShortLabel="@string/shortcut_controls">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.sentinel.agent.ui.MainActivity"
+            android:targetPackage="com.sentinel.agent">
+            <extra android:name="extra_open_dest" android:value="controls" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_sentinel_notification"
+        android:shortcutId="discover"
+        android:shortcutLongLabel="@string/shortcut_discover"
+        android:shortcutShortLabel="@string/shortcut_discover">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.sentinel.agent.ui.MainActivity"
+            android:targetPackage="com.sentinel.agent">
+            <extra android:name="extra_open_dest" android:value="discover" />
+        </intent>
+    </shortcut>
+</shortcuts>

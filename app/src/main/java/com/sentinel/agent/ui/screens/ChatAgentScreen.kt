@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,8 +30,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -41,7 +42,6 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -57,15 +57,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sentinel.agent.R
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sentinel.agent.core.AgentStep
@@ -355,21 +359,14 @@ private fun EmptyChatHero(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Surface(
-            modifier = Modifier.size(56.dp),
-            shape = CircleShape,
-            color = SentinelColors.PrimaryMuted,
-            border = BorderStroke(1.dp, SentinelColors.Primary.copy(alpha = 0.45f))
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.AutoAwesome,
-                    contentDescription = null,
-                    tint = SentinelColors.Primary,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-        }
+        Image(
+            painter = painterResource(R.drawable.androbi_emblem),
+            contentDescription = "Androbi Emblem",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(84.dp)
+                .clip(CircleShape)
+        )
 
         Spacer(Modifier.height(16.dp))
 
@@ -512,21 +509,14 @@ private fun AssistantMessageRow(
         verticalAlignment = Alignment.Top
     ) {
         // Minimal ChatGPT-style assistant avatar
-        Surface(
-            modifier = Modifier.size(28.dp),
-            shape = CircleShape,
-            color = SentinelColors.PrimaryMuted,
-            border = BorderStroke(1.dp, SentinelColors.Primary.copy(alpha = 0.45f))
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.AutoAwesome,
-                    contentDescription = null,
-                    tint = SentinelColors.Primary,
-                    modifier = Modifier.size(15.dp)
-                )
-            }
-        }
+        Image(
+            painter = painterResource(R.drawable.androbi_emblem),
+            contentDescription = "Androbi",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+        )
 
         Column(
             modifier = Modifier.weight(1f),
@@ -608,7 +598,7 @@ private fun AssistantMessageRow(
                             .clickable(onClick = onCopy)
                     )
                     Icon(
-                        imageVector = if (isSpeaking) Icons.Default.Stop else Icons.Default.VolumeUp,
+                        imageVector = if (isSpeaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = if (isSpeaking) "Stop speaking" else "Read aloud",
                         tint = if (isSpeaking) SentinelColors.Primary else SentinelColors.TextMuted,
                         modifier = Modifier

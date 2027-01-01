@@ -163,7 +163,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * - If Gemini API key is set & planner != LOCAL_NLP: runs chatOrAct() with multi-turn memory + optional live screen context
      * - Otherwise (or on network fallback): routes cleanly between chat, live screen summary, and bilingual Hinglish/English automation!
      */
-    fun sendChatMessage(rawInput: String = _commandDraft.value, workflowId: String? = null) {
+    fun sendChatMessage(rawInput: String = _commandDraft.value, workflowId: String? = null, speakAfterReply: Boolean = false) {
         val text = rawInput.trim()
         if (text.isBlank()) return
         _commandDraft.value = ""
@@ -206,7 +206,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _messages.update { it + thinkingMsg }
             _isGeneratingChat.value = true
 
-            val useCloud = apiKeyPresent.value && settings.value.plannerMode != PlannerMode.LOCAL_NLP
+            val useCloud = !settings.value.offlineOnlyMode &&
+                apiKeyPresent.value &&
+                settings.value.plannerMode != PlannerMode.LOCAL_NLP
             if (useCloud) {
                 val res = orchestrator.askChatOrAct(
                     userMessage = text,
@@ -241,6 +243,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 isStreaming = false
                             )
                             updateAssistantMessage(finalMsg, persist = true)
+                            if (speakAfterReply && settings.value.autoSpeakVoice) {
+                                voiceController.speak(finalMsg.id, finalMsg.content)
+                            }
                         }
                     }
                     _isGeneratingChat.value = false
@@ -260,16 +265,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val snap = SentinelAccessibilityService.instance?.captureAndPublishSnapshot("SCREEN_QA")
                         ?: screenSnapshot.value
                     val reply = ConversationalRouter.buildOfflineScreenSummary(snap, preferHindi)
-                    updateAssistantMessage(
-                        thinkingMsg.copy(content = reply, modelTag = "Screen Reader", isStreaming = false),
-                        persist = true
-                    )
+                    val msg = thinkingMsg.copy(content = reply, modelTag = "Screen Reader", isStreaming = false)
+                    updateAssistantMessage(msg, persist = true)
+                    if (speakAfterReply && settings.value.autoSpeakVoice) voiceController.speak(msg.id, msg.content)
                 }
                 ConversationalRouter.IntentMode.AUTOMATION -> {
                     val steps = orchestrator.parseLocalSteps(text)
                     if (steps.isEmpty()) {
                         val reply = ConversationalRouter.buildOfflineChatReply(text)
-                        updateAssistantMessage(thinkingMsg.copy(content = reply, isStreaming = false), persist = true)
+                        val msg = thinkingMsg.copy(content = reply, isStreaming = false)
+                        updateAssistantMessage(msg, persist = true)
+                        if (speakAfterReply && settings.value.autoSpeakVoice) voiceController.speak(msg.id, msg.content)
                     } else {
                         val intro = if (preferHindi) {
                             "ठीक है, मैं **${steps.size} step(s)** execute कर रहा हूँ:"
@@ -285,10 +291,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 ConversationalRouter.IntentMode.CHAT -> {
                     val reply = ConversationalRouter.buildOfflineChatReply(text)
-                    updateAssistantMessage(
-                        thinkingMsg.copy(content = reply, modelTag = "Local AI", isStreaming = false),
-                        persist = true
-                    )
+                    val msg = thinkingMsg.copy(content = reply, modelTag = "Local AI", isStreaming = false)
+                    updateAssistantMessage(msg, persist = true)
+                    if (speakAfterReply && settings.value.autoSpeakVoice) voiceController.speak(msg.id, msg.content)
                 }
             }
             _isGeneratingChat.value = false
@@ -305,7 +310,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startVoiceInput() {
         voiceController.startListening { transcript ->
             _commandDraft.value = transcript
-            sendChatMessage(transcript)
+            sendChatMessage(transcript, speakAfterReply = true)
         }
     }
 
@@ -400,6 +405,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setEventDebounceMs(ms: Long) = viewModelScope.launch { settingsRepo.updateEventDebounceMs(ms) }
     fun setStepDelayMs(ms: Long) = viewModelScope.launch { settingsRepo.updateStepDelayMs(ms) }
     fun setMaxSteps(steps: Int) = viewModelScope.launch { settingsRepo.updateMaxSteps(steps) }
+    fun setOnboardingCompleted(completed: Boolean) = viewModelScope.launch { settingsRepo.updateOnboardingCompleted(completed) }
+    fun setOfflineOnlyMode(enabled: Boolean) = viewModelScope.launch { settingsRepo.updateOfflineOnlyMode(enabled) }
+    fun setAutoSpeakVoice(enabled: Boolean) = viewModelScope.launch { settingsRepo.updateAutoSpeakVoice(enabled) }
     fun addBlockedPackage(pkg: String) = viewModelScope.launch { settingsRepo.addBlockedPackage(pkg) }
     fun removeBlockedPackage(pkg: String) = viewModelScope.launch { settingsRepo.removeBlockedPackage(pkg) }
 

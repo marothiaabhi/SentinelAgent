@@ -40,6 +40,9 @@ class SettingsRepository(private val context: Context) {
         val EVENT_DEBOUNCE_MS = longPreferencesKey("event_debounce_ms")
         val STEP_DELAY_MS = longPreferencesKey("step_delay_ms")
         val MAX_STEPS = intPreferencesKey("max_steps")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val OFFLINE_ONLY_MODE = booleanPreferencesKey("offline_only_mode")
+        val AUTO_SPEAK_VOICE = booleanPreferencesKey("auto_speak_voice")
         val BLOCKED_PACKAGES = stringSetPreferencesKey("blocked_packages")
     }
 
@@ -63,6 +66,9 @@ class SettingsRepository(private val context: Context) {
             eventDebounceMs = (prefs[Keys.EVENT_DEBOUNCE_MS] ?: 180L).coerceIn(60L, 1500L),
             stepDelayMs = (prefs[Keys.STEP_DELAY_MS] ?: 450L).coerceIn(150L, 3000L),
             maxAutonomousSteps = (prefs[Keys.MAX_STEPS] ?: 12).coerceIn(3, 30),
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            offlineOnlyMode = prefs[Keys.OFFLINE_ONLY_MODE] ?: false,
+            autoSpeakVoice = prefs[Keys.AUTO_SPEAK_VOICE] ?: true,
             blockedPackages = prefs[Keys.BLOCKED_PACKAGES] ?: AgentSettings.DEFAULT_BLOCKED_PACKAGES
         )
     }
@@ -105,6 +111,18 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateMaxSteps(value: Int) {
         context.agentDataStore.edit { it[Keys.MAX_STEPS] = value.coerceIn(3, 30) }
+    }
+
+    suspend fun updateOnboardingCompleted(completed: Boolean) {
+        context.agentDataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
+    }
+
+    suspend fun updateOfflineOnlyMode(enabled: Boolean) {
+        context.agentDataStore.edit { it[Keys.OFFLINE_ONLY_MODE] = enabled }
+    }
+
+    suspend fun updateAutoSpeakVoice(enabled: Boolean) {
+        context.agentDataStore.edit { it[Keys.AUTO_SPEAK_VOICE] = enabled }
     }
 
     suspend fun addBlockedPackage(pkg: String) {

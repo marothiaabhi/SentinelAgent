@@ -471,6 +471,9 @@ data class AgentSettings(
     val eventDebounceMs: Long = 180L,
     val stepDelayMs: Long = 450L,
     val maxAutonomousSteps: Int = 12,
+    val onboardingCompleted: Boolean = false,
+    val offlineOnlyMode: Boolean = false,
+    val autoSpeakVoice: Boolean = true,
     val blockedPackages: Set<String> = DEFAULT_BLOCKED_PACKAGES
 ) {
     companion object {

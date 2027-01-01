@@ -29,7 +29,6 @@ jobs:
           SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           SDKMANAGER=$(command -v sdkmanager || ls "$SDK_DIR"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
-          echo "Using sdkmanager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
@@ -38,10 +37,23 @@ jobs:
         with:
           gradle-version: '8.8'
 
+      - name: Decode production keystore (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROBI_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/androbi-release.jks"
+            echo "ANDROBI_KEYSTORE_PATH=$RUNNER_TEMP/androbi-release.jks" >> "$GITHUB_ENV"
+          fi
+
       - name: Run unit tests
         run: gradle testDebugUnitTest --no-daemon
 
       - name: Build installable APK (minified release)
+        env:
+          ANDROBI_KEYSTORE_PASSWORD: ${{ secrets.ANDROBI_KEYSTORE_PASSWORD }}
+          ANDROBI_KEY_ALIAS: ${{ secrets.ANDROBI_KEY_ALIAS }}
+          ANDROBI_KEY_PASSWORD: ${{ secrets.ANDROBI_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
 
       - name: Rename APK artifact
@@ -70,10 +82,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Androbi v2.0.0 (Latest APK)
+          name: Androbi v3.0.0 (Latest APK)
           body: |
-            Automated build of **Androbi** (ChatGPT-style AI assistant + autonomous Android agent) from commit `${{ github.sha }}`.
-            Download `Androbi.apk`, install on Android 8.0+ (API 26+), and enable **Androbi AI Agent** in Accessibility Settings.
+            Automated build of **Androbi v3.0.0** from commit `${{ github.sha }}`.
+            Includes Onboarding & Prominent Accessibility Disclosure, Full-Screen Voice Mode, Discover Prompt Studio, Device Control Deck, Security Center, Quick Settings Tile, Home Screen Widget, and App Shortcuts.
+            Download `Androbi.apk`, install on Android 8.0+ (API 26+), and complete the in-app Accessibility Disclosure.
           files: Androbi.apk
           prerelease: false
         env:

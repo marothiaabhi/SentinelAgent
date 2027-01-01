@@ -4,4 +4,7 @@
     <string name="accessibility_service_description">Monitors on-screen UI elements continuously in the background so Androbi can understand app layouts, answer screen questions, chain multi-step natural language commands, and execute user-requested taps, text entry, gestures, and system controls. Password fields and blocked banking/vault apps are automatically redacted.</string>
     <string name="notification_channel_name">Androbi Agent Execution</string>
     <string name="notification_channel_desc">Persistent controls and live progress while Androbi executes autonomous tasks.</string>
+    <string name="shortcut_voice">Voice Mode</string>
+    <string name="shortcut_controls">Control Deck</string>
+    <string name="shortcut_discover">Discover</string>
 </resources>

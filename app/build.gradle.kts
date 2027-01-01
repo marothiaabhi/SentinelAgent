@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentinel.agent"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "2.0.0"
+        versionCode = 4
+        versionName = "3.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -23,11 +23,26 @@ android {
         }
     }
 
+    signingConfigs {
+        val ksPath = System.getenv("ANDROBI_KEYSTORE_PATH")
+        val ksPass = System.getenv("ANDROBI_KEYSTORE_PASSWORD")
+        val keyAliasEnv = System.getenv("ANDROBI_KEY_ALIAS")
+        val keyPass = System.getenv("ANDROBI_KEY_PASSWORD")
+        if (!ksPath.isNullOrBlank() && !ksPass.isNullOrBlank() && !keyAliasEnv.isNullOrBlank() && !keyPass.isNullOrBlank()) {
+            create("production") {
+                storeFile = file(ksPath)
+                storePassword = ksPass
+                keyAlias = keyAliasEnv
+                keyPassword = keyPass
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("production") ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
